@@ -887,6 +887,12 @@ function resolveWikilinks(html, knownSlugs, currentPageSlug) {
   var processed = html.replace(
     /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
     function(_, rawTarget, displayText) {
+      // This runs on already-rendered HTML, so markdown-it has already
+      // escaped entities (e.g. & -> &amp;) inside the [[...]]. Decode back
+      // to raw text first so the escapeHtml() below produces exactly one
+      // level of escaping instead of doubling it (&amp; -> &amp;amp;).
+      rawTarget = htmlDecode(rawTarget);
+      if (displayText) displayText = htmlDecode(displayText);
       var targetSlug = rawTarget.trim().toLowerCase().replace(/ /g, '-');
       var label = displayText || rawTarget.trim();
       var exists = knownSlugs[targetSlug];
@@ -1454,6 +1460,18 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// Inverse of escapeHtml. Used to recover raw text from already-rendered HTML
+// (e.g. wikilink labels captured after markdown-it has escaped entities).
+// &amp; is decoded last so "&amp;lt;" -> "&lt;" rather than "<".
+function htmlDecode(str) {
+  return str
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
 }
 
 // JSON.stringify does not escape </script>, which allows premature tag
