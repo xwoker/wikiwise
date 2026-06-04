@@ -243,13 +243,45 @@ final class Compiler {
             jsContext.evaluateScript("var bundledMap3dHTML = `\(escaped)`;")
         }
 
-        // Load build.js — prefer user's site/build.js
+        // Load build.js. The wiki keeps its own site/build.js so the pipeline
+        // can be customized, but we auto-refresh it from the bundled copy when
+        // the bundle ships a newer `wikiwise-build-version` — that's how bug
+        // fixes reach existing wikis without a manual /upgrade.
         let buildPath = sourceDir.appendingPathComponent("site/build.js").path
-        if let src = try? String(contentsOfFile: buildPath, encoding: .utf8) {
-            jsContext.evaluateScript(src)
-        } else if let url = wikiwiseBundle.url(forResource: "build", withExtension: "js"),
-                  let src = try? String(contentsOf: url, encoding: .utf8) {
-            jsContext.evaluateScript(src)
+        let bundled = (wikiwiseBundle.url(forResource: "build", withExtension: "js"))
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        let existing = try? String(contentsOfFile: buildPath, encoding: .utf8)
+
+        if let bundled, Compiler.shouldRefreshBuildJS(bundled: bundled, existing: existing) {
+            try? bundled.write(toFile: buildPath, atomically: true, encoding: .utf8)
+            print("[compiler] refreshed site/build.js to bundled version \(Compiler.buildVersion(of: bundled))")
+            jsContext.evaluateScript(bundled)
+        } else if let existing {
+            jsContext.evaluateScript(existing)
+        } else if let bundled {
+            jsContext.evaluateScript(bundled)
         }
+    }
+
+    // MARK: - build.js versioning
+
+    /// Whether the wiki's site/build.js should be overwritten by the bundled
+    /// copy. True only when a site copy exists AND the bundled version is newer.
+    /// (When no site copy exists, the loader falls back to the bundle directly,
+    /// so there is nothing to refresh.)
+    static func shouldRefreshBuildJS(bundled: String, existing: String?) -> Bool {
+        guard let existing else { return false }
+        return buildVersion(of: bundled) > buildVersion(of: existing)
+    }
+
+    /// Parse `// wikiwise-build-version: N` from a build.js source.
+    /// Returns 0 when absent (pre-versioning copies are always considered stale).
+    static func buildVersion(of script: String) -> Int {
+        guard let range = script.range(
+            of: #"wikiwise-build-version:\s*(\d+)"#,
+            options: .regularExpression
+        ) else { return 0 }
+        let digits = script[range].drop(while: { !$0.isNumber })
+        return Int(digits) ?? 0
     }
 }

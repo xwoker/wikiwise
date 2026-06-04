@@ -1,4 +1,10 @@
+// wikiwise-build-version: 2
 // Wikiwise wiki compiler — runs in JavaScriptCore (no DOM, no fetch).
+//
+// Bump `wikiwise-build-version` above whenever this file changes in a way
+// that should reach existing wikis. On launch, Compiler.swift compares this
+// number against the wiki's own site/build.js and refreshes the wiki copy
+// when the bundled version is newer (see Compiler.shouldRefreshBuildJS).
 //
 // Swift bridge functions:
 //   readFile(path)      → String
