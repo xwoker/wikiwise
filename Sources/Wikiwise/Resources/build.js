@@ -947,7 +947,10 @@ function buildTableOfContents(html) {
     var heading = headings[i];
     if (heading.level === 3 && !inSublist) { tocListItems += '<ul>'; inSublist = true; }
     if (heading.level === 2 && inSublist) { tocListItems += '</ul>'; inSublist = false; }
-    tocListItems += '<li><a href="#' + heading.id + '">' + escapeHtml(heading.text) + '</a></li>';
+    // heading.text is extracted from already-rendered HTML (entities like
+    // & are already encoded as &amp;), so it must NOT be escaped again —
+    // doing so double-encodes it and the TOC shows a literal "&amp;".
+    tocListItems += '<li><a href="#' + heading.id + '">' + heading.text + '</a></li>';
   }
   if (inSublist) tocListItems += '</ul>';
 
